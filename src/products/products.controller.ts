@@ -57,7 +57,7 @@ export class ProductsController {
     return this.products.update(ctx, id, dto);
   }
 
-  /** Soft delete a product. Refused while any warehouse still holds it. */
+  /** Soft delete a product. Refused while it is in stock or on an open order. */
   @RequirePermission('product:write')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

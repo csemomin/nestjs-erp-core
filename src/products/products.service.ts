@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { lockLive } from '../common/find-live.js';
 import { contains, type Page, paginate } from '../common/pagination.js';
 import { Problem } from '../common/problem.js';
+import { assertNoOpenOrders } from '../purchasing/open-orders.js';
 import type { RequestContext } from '../tenancy/request-context.js';
 import { TenantDb } from '../tenancy/tenant-db.js';
 import type { CreateProductDto, ProductQueryDto, UpdateProductDto } from './product.dto.js';
@@ -63,8 +64,8 @@ export class ProductsService {
   }
 
   /**
-   * Soft delete. The row lock conflicts with the share lock every stock movement takes on its
-   * product, so stock cannot arrive between the check and the delete.
+   * Soft delete. The row lock conflicts with the share lock that every stock movement and every
+   * new order takes on its product, so neither can slip in between the checks and the delete.
    */
   remove(ctx: RequestContext, id: string): Promise<void> {
     return this.db.write(ctx, async (tx) => {
@@ -76,6 +77,7 @@ export class ProductsService {
       if (stocked) {
         throw Problem.conflict('HAS_STOCK', 'Issue or move the remaining stock first');
       }
+      await assertNoOpenOrders(tx, 'product', id);
       await tx.softDelete(Product, id);
       await this.audit.record(tx, ctx, {
         action: 'product.delete',

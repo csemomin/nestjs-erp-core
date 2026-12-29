@@ -50,7 +50,7 @@ export class WarehousesController {
     return this.warehouses.update(ctx, id, dto);
   }
 
-  /** Soft delete a warehouse. Refused while it still holds stock. */
+  /** Soft delete a warehouse. Refused while it holds stock or expects a delivery. */
   @RequirePermission('warehouse:write')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

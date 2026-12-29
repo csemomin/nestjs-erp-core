@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { lockLive } from '../common/find-live.js';
 import { contains, type Page, paginate } from '../common/pagination.js';
 import { Problem } from '../common/problem.js';
+import { assertNoOpenOrders } from '../purchasing/open-orders.js';
 import type { RequestContext } from '../tenancy/request-context.js';
 import { TenantDb } from '../tenancy/tenant-db.js';
 import type { CreateWarehouseDto, UpdateWarehouseDto, WarehouseQueryDto } from './warehouse.dto.js';
@@ -59,6 +60,7 @@ export class WarehousesService {
         [id],
       );
       if (stocked) throw Problem.conflict('HAS_STOCK', 'Transfer the remaining stock first');
+      await assertNoOpenOrders(tx, 'warehouse', id);
       await tx.softDelete(Warehouse, id);
       await this.audit.record(tx, ctx, {
         action: 'warehouse.delete',
