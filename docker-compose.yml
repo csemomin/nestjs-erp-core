@@ -5,6 +5,13 @@ x-app: &app
   build: .
   image: nestjs-erp-core:local
 
+x-api-env: &api-env
+  NODE_ENV: development
+  PORT: 3000
+  DATABASE_URL: postgres://erp_app:${APP_DB_PASSWORD:-app-dev}@postgres:5432/erp
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-dev-only-secret}
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -38,17 +45,23 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  api:
+  # Demo companies and users. Does nothing when they are already there.
+  seed:
     <<: *app
+    command: ['node', 'dist/seed/seed.cli.js']
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
-      PORT: 3000
-      DATABASE_URL: postgres://erp_app:${APP_DB_PASSWORD:-app-dev}@postgres:5432/erp
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-dev-only-secret}
-    ports: ['${API_PORT:-3000}:3000']
+      <<: *api-env
+      DATABASE_OWNER_URL: postgres://erp_owner:${OWNER_DB_PASSWORD:-owner-dev}@postgres:5432/erp
     depends_on:
       migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  api:
+    <<: *app
+    environment: *api-env
+    ports: ['${API_PORT:-3000}:3000']
+    depends_on:
+      seed: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health/ready']
