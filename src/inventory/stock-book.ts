@@ -22,7 +22,7 @@ export interface Operation {
  * the quantity and writing the new one cannot be interleaved with another request.
  *
  * Rows are always locked in (product, warehouse) order. Two operations over the same rows then
- * queue up instead of deadlocking. See docs/adr/0002-stock-locking.md.
+ * queue up instead of deadlocking. See docs/adr/0001-stock-locking.md.
  */
 export class StockBook {
   private constructor(

@@ -15,7 +15,7 @@ export class TenantDb {
   constructor(private readonly dataSource: DataSource) {}
 
   write<T>(scope: TenantScope, work: (tx: Tx) => Promise<T>): Promise<T> {
-    // READ COMMITTED plus explicit row locks: see docs/adr/0002.
+    // READ COMMITTED plus explicit row locks: see docs/adr/0001-stock-locking.md.
     return this.dataSource.transaction('READ COMMITTED', async (tx) => {
       await enter(tx, scope);
       return work(tx);
