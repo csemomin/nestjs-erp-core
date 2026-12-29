@@ -30,5 +30,5 @@ Adding a job to Redis directly from the request is the shortcut to avoid. The tr
 
 ## Consequences
 
-- Requests that change stock take as long as their database work. That is a few milliseconds of extra inserts, not a call to another service.
+- Requests that change stock take as long as their database work. That is a handful of extra inserts, not a call to another service.
 - Nothing slow may be added inside these transactions, because they hold stock locks ([ADR 1](0001-stock-locking.md)).
