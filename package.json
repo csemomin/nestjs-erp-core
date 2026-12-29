@@ -1,0 +1,54 @@
+{
+  "name": "nestjs-erp-core",
+  "version": "0.1.0",
+  "description": "ERP backend: multi-warehouse inventory, purchasing with approvals, and a double-entry ledger. NestJS, PostgreSQL, Redis.",
+  "author": "Momin Ali",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/jwt": "^12.0.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/swagger": "^12.2.0",
+    "@nestjs/typeorm": "^12.0.4",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/testing": "^12.7.6",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "format": "prettier --write src test",
+    "format:check": "prettier --check src test",
+    "lint": "oxlint --type-aware src test",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental false && tsc -p test/tsconfig.json",
+    "test": "vitest run"
+  }
+}
