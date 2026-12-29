@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { hashPassword } from '../../src/auth/password.js';
 import { PERMISSIONS, type Permission } from '../../src/rbac/permissions.js';
+import { provisionTenant } from '../../src/tenancy/provision.js';
 
 export const PASSWORD = 'e2e-password';
 const passwordHash = hashPassword(PASSWORD);
@@ -46,11 +47,8 @@ export class Harness {
 
   async tenant(): Promise<TestTenant> {
     const slug = `t-${randomUUID().slice(0, 12)}`;
-    const { rows } = await this.owner.query<{ id: string }>(
-      `INSERT INTO tenants (slug, name, currency) VALUES ($1, $1, 'EUR') RETURNING id`,
-      [slug],
-    );
-    return new TestTenant(this, rows[0]!.id, slug);
+    const id = await provisionTenant(this.owner, { slug, name: slug, currency: 'EUR' });
+    return new TestTenant(this, id!, slug);
   }
 }
 

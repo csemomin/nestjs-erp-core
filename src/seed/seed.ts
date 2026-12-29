@@ -4,6 +4,7 @@ import { hashPassword } from '../auth/password.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { ProductsService } from '../products/products.service.js';
 import type { RequestContext } from '../tenancy/request-context.js';
+import { provisionTenant } from '../tenancy/provision.js';
 import { TenantDb } from '../tenancy/tenant-db.js';
 import { WarehousesService } from '../warehouses/warehouses.service.js';
 import { COMPANIES, DEMO_PASSWORD, type DemoCompany, ROLES } from './demo-data.js';
@@ -37,11 +38,7 @@ async function createCompany(
     const insert = async (sql: string, values: unknown[]): Promise<string | undefined> =>
       (await owner.query<{ id: string }>(sql, values)).rows[0]?.id;
 
-    const tenantId = await insert(
-      `INSERT INTO tenants (slug, name, currency) VALUES ($1, $2, $3)
-       ON CONFLICT (slug) DO NOTHING RETURNING id`,
-      [company.slug, company.name, company.currency],
-    );
+    const tenantId = await provisionTenant(owner, company);
     if (!tenantId) {
       await owner.query('ROLLBACK');
       return null;
