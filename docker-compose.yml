@@ -69,5 +69,16 @@ services:
       timeout: 3s
       retries: 20
 
+  # docker compose run --rm --build test
+  test:
+    profiles: [test]
+    build: { context: ., target: test }
+    environment:
+      TEST_OWNER_URL: postgres://erp_owner:${OWNER_DB_PASSWORD:-owner-dev}@postgres:5432/erp
+      TEST_REDIS_URL: redis://redis:6379/1
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
   postgres-data:
