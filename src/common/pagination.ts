@@ -40,7 +40,7 @@ export function PageOf<T>(item: Type<T>): Type<Page<T>> {
     @ApiProperty({ type: PageMeta })
     meta: PageMeta;
   }
-  Object.defineProperty(PageDto, 'name', { value: `${item.name}Page` });
+  Object.defineProperty(PageDto, 'name', { value: `${item.name.replace(/Dto$/, '')}Page` });
   return PageDto;
 }
 

@@ -50,6 +50,7 @@
     "lint": "oxlint --type-aware src test",
     "typecheck": "tsc -p tsconfig.json --noEmit --incremental false && tsc -p test/tsconfig.json",
     "test": "vitest run",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "openapi": "npm run build && node dist/openapi.cli.js"
   }
 }
