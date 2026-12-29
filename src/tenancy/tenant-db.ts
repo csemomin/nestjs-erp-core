@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 
 /**
  * An open transaction with the tenant already set. Services that write take a Tx as their first
@@ -12,11 +14,16 @@ type TenantScope = { tenantId: string };
 /** The only door to tenant data. Outside of it, row level security returns no rows. */
 @Injectable()
 export class TenantDb {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
 
   write<T>(scope: TenantScope, work: (tx: Tx) => Promise<T>): Promise<T> {
     // READ COMMITTED plus explicit row locks: see docs/adr/0001-stock-locking.md.
     return this.dataSource.transaction('READ COMMITTED', async (tx) => {
+      // The guard has refused the request before this. PostgreSQL refuses it if the guard is wrong.
+      if (this.env.readOnly) await tx.query('SET TRANSACTION READ ONLY');
       await enter(tx, scope);
       return work(tx);
     });

@@ -107,6 +107,8 @@ This builds the image, applies the migrations, loads two invented companies and 
 
 The demo data has an order waiting for each approver and one that is partly delivered. To start over, run `docker compose down --volumes`.
 
+For a public demo, start it with `READ_ONLY=true`. Everyone can still sign in and look around, but the API answers every change with 403 and the code `READ_ONLY`, and its database transactions are read only as well.
+
 The passwords and secrets in `docker-compose.yml` are for local use only. The API refuses to start in production with the default token secret.
 
 ## API docs
@@ -137,6 +139,7 @@ This runs the unit tests and then the end-to-end tests against real PostgreSQL a
 | A permission that is taken away stops working on the next request | [`rbac`](test/rbac.e2e-spec.ts) |
 | 5,000 random movements neither create nor lose a cent | [`valuation`](src/inventory/valuation.spec.ts) |
 | With Redis down, signed-in users keep working | [`redis-outage`](test/redis-outage.e2e-spec.ts) |
+| In read-only mode every endpoint that changes something is refused, and so is the database behind it | [`read-only`](test/read-only.e2e-spec.ts) |
 | Every published endpoint except sign-in needs a token | [`contract`](test/contract.e2e-spec.ts) |
 
 [GitHub Actions](.github/workflows/ci.yml) runs all of them, checks that `openapi.json` matches the code, and starts the stack with `docker compose up`.

@@ -72,6 +72,7 @@ export class AuthService {
         currency: tenant.currency,
         roles: roles.map((role) => role.name),
         permissions: permissions ?? [],
+        readOnly: this.env.readOnly,
       };
     });
   }

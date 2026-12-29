@@ -11,6 +11,7 @@ x-api-env: &api-env
   DATABASE_URL: postgres://erp_app:${APP_DB_PASSWORD:-app-dev}@postgres:5432/erp
   REDIS_URL: redis://redis:6379
   JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-dev-only-secret}
+  READ_ONLY: ${READ_ONLY:-false}
 
 services:
   postgres:
@@ -51,6 +52,7 @@ services:
     command: ['node', 'dist/seed/seed.cli.js']
     environment:
       <<: *api-env
+      READ_ONLY: 'false'
       DATABASE_OWNER_URL: postgres://erp_owner:${OWNER_DB_PASSWORD:-owner-dev}@postgres:5432/erp
     depends_on:
       migrate: { condition: service_completed_successfully }

@@ -1,8 +1,10 @@
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { Problem } from '../common/problem.js';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { Authorizer } from '../rbac/authorizer.js';
 import { ACCESS_RULE, type AccessRule } from './access.js';
 
@@ -11,12 +13,15 @@ export interface AccessTokenClaims {
   tid: string;
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD']);
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly authorizer: Authorizer,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(host: ExecutionContext): Promise<boolean> {
@@ -37,6 +42,10 @@ export class AuthGuard implements CanActivate {
           permission: rule.permission,
         },
       );
+    }
+    // Signing in, refreshing and signing out are not permission rules, so they keep working.
+    if (this.env.readOnly && rule.kind === 'permission' && !SAFE_METHODS.has(request.method)) {
+      throw Problem.forbidden('READ_ONLY', 'This is a read-only demo, so nothing can be changed');
     }
     request.context = { tenantId, userId, requestId: request.requestId };
     return true;

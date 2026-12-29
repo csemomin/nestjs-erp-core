@@ -47,4 +47,7 @@ export class MeDto {
 
   @ApiProperty({ enum: PERMISSIONS, enumName: 'Permission', isArray: true })
   permissions: Permission[];
+
+  /** True when this installation refuses every change, as a public demo does. */
+  readOnly: boolean;
 }

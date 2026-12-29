@@ -9,11 +9,17 @@ const valid = {
 
 describe('loadEnv', () => {
   it('applies defaults', () => {
-    expect(loadEnv(valid)).toMatchObject({ port: 3000, databasePoolSize: 20 });
+    expect(loadEnv(valid)).toMatchObject({ port: 3000, databasePoolSize: 20, readOnly: false });
   });
 
   it('reports every problem at once', () => {
     expect(() => loadEnv({ PORT: 'abc' })).toThrow(/PORT[\s\S]*DATABASE_URL[\s\S]*REDIS_URL/);
+  });
+
+  it('takes only true or false for READ_ONLY', () => {
+    expect(loadEnv({ ...valid, READ_ONLY: 'true' }).readOnly).toBe(true);
+    expect(loadEnv({ ...valid, READ_ONLY: 'false' }).readOnly).toBe(false);
+    expect(() => loadEnv({ ...valid, READ_ONLY: 'yes' })).toThrow(/READ_ONLY/);
   });
 
   it('refuses the development JWT secret in production', () => {

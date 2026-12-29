@@ -3198,6 +3198,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "readOnly": {
+            "type": "boolean",
+            "description": "True when this installation refuses every change, as a public demo does."
           }
         },
         "required": [
@@ -3207,7 +3211,8 @@
           "email",
           "tenant",
           "currency",
-          "roles"
+          "roles",
+          "readOnly"
         ]
       },
       "AuditLog": {

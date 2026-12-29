@@ -8,6 +8,8 @@ export interface Env {
   jwtSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
+  /** Refuses every change except signing in and out. Meant for a public demo. */
+  readOnly: boolean;
 }
 
 /** Shipped in docker-compose.yml so the demo starts with no setup. Refused in production. */
@@ -28,6 +30,13 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     if (!Number.isInteger(value) || value <= 0) problems.push(`${name} must be a positive integer`);
     return value;
   };
+  // A typo must not leave a public demo writable, so anything but the two words is an error.
+  const flag = (name: string): boolean => {
+    const raw = source[name];
+    if (raw === undefined || raw === '' || raw === 'false') return false;
+    if (raw !== 'true') problems.push(`${name} must be true or false`);
+    return true;
+  };
 
   const env: Env = {
     nodeEnv: source.NODE_ENV ?? 'development',
@@ -38,6 +47,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtSecret: required('JWT_SECRET'),
     accessTokenTtlSeconds: integer('ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
     refreshTokenTtlSeconds: integer('REFRESH_TOKEN_TTL_SECONDS', 7 * 24 * 60 * 60),
+    readOnly: flag('READ_ONLY'),
   };
 
   if (env.jwtSecret && env.jwtSecret.length < 32) {
