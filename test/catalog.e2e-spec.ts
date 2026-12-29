@@ -49,6 +49,12 @@ describe('products and warehouses', () => {
       .expect(400);
   });
 
+  it('answers 400, not 500, for null and for characters that cannot be stored', async () => {
+    const id = await createProduct(tenant, user);
+    await tenant.patch(user, `/products/${id}`, { name: null }).expect(400);
+    await tenant.patch(user, `/products/${id}`, { name: 'a\u0000b' }).expect(400);
+  });
+
   it('soft deletes: hidden from lists, SKU free again, history intact', async () => {
     const { body: old } = await create('SOFT-1').expect(201);
     await tenant.delete(user, `/products/${old.id}`).expect(204);

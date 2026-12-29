@@ -76,6 +76,11 @@ function fromDatabase(exception: QueryFailedError): Problem {
       return Problem.conflict('DUPLICATE', 'A record with the same unique value already exists', {
         constraint,
       });
+    case '23502': // not_null_violation: an optional field was sent as null
+    case '22021': // character_not_in_repertoire: PostgreSQL cannot store a NUL character
+      return Problem.badRequest('VALIDATION_FAILED', 'The request is not valid', {
+        errors: ['A field holds null or a character that cannot be stored'],
+      });
     case '40P01': // deadlock_detected
     case '40001': // serialization_failure
     case '55P03': // lock_not_available
