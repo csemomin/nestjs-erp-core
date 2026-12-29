@@ -9,6 +9,7 @@ import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
+import { WarehousesModule } from './warehouses/warehouses.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     AuditModule,
     IdempotencyModule,
     ProductsModule,
+    WarehousesModule,
     HealthModule,
   ],
 })
