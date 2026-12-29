@@ -5,6 +5,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdempotencyModule } from './idempotency/idempotency.module.js';
+import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -19,6 +20,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     AuthModule,
     AuditModule,
     IdempotencyModule,
+    ProductsModule,
     HealthModule,
   ],
 })
