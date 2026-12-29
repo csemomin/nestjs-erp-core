@@ -10,5 +10,6 @@ import { StockQueriesService } from './stock-queries.service.js';
   imports: [LedgerModule, TypeOrmModule.forFeature([StockMovement])],
   controllers: [InventoryController],
   providers: [InventoryService, StockQueriesService],
+  exports: [InventoryService],
 })
 export class InventoryModule {}

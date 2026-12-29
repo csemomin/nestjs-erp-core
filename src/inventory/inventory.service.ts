@@ -19,6 +19,13 @@ import type {
 import { type Operation, StockBook, type StockKey } from './stock-book.js';
 import type { OperationType, StockMovement } from './stock-movement.entity.js';
 
+export interface Delivery {
+  receiptId: string;
+  warehouseId: string;
+  note: string;
+  lines: { productId: string; quantity: number; valueMinor: number }[];
+}
+
 /** Stock operations. Each one is all or nothing: one short line rolls back the whole request. */
 @Injectable()
 export class InventoryService {
@@ -81,6 +88,24 @@ export class InventoryService {
     }
     const movement = await book.moveIn(key, dto.quantityChange, dto.quantityChange * unitCost);
     return this.finish(tx, ctx, operation, [movement]);
+  }
+
+  /** Called by purchasing, in the transaction that books the delivery. */
+  async receive(tx: Tx, ctx: RequestContext, delivery: Delivery): Promise<void> {
+    const operation: Operation = {
+      type: 'goods_receipt',
+      id: delivery.receiptId,
+      reason: 'PURCHASE',
+      note: delivery.note,
+    };
+    const { warehouseId, lines } = delivery;
+    const keys = lines.map(({ productId }) => ({ productId, warehouseId }));
+    const book = await this.openBook(tx, ctx, operation, keys);
+    const movements: StockMovement[] = [];
+    for (const [index, line] of lines.entries()) {
+      movements.push(await book.moveIn(keys[index]!, line.quantity, line.valueMinor));
+    }
+    await this.finish(tx, ctx, operation, movements);
   }
 
   private async openBook(
