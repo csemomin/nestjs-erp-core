@@ -116,3 +116,56 @@ export class TestTenant {
     return this.harness.http.delete(`/api/v1${path}`).auth(user.token, { type: 'bearer' });
   }
 }
+
+export interface Catalog {
+  productId: string;
+  warehouseId: string;
+}
+
+let sequence = 0;
+/** Unique within a test file, valid as a SKU or a warehouse code. */
+export const code = (prefix: string) => `${prefix}-${(++sequence).toString().padStart(4, '0')}`;
+
+export async function createProduct(tenant: TestTenant, user: TestUser): Promise<string> {
+  const response = await tenant
+    .post(user, '/products', { sku: code('SKU'), name: 'Test product', unit: 'piece' })
+    .expect(201);
+  return response.body.id as string;
+}
+
+export async function createWarehouse(tenant: TestTenant, user: TestUser): Promise<string> {
+  const response = await tenant
+    .post(user, '/warehouses', { code: code('WH'), name: 'Test warehouse' })
+    .expect(201);
+  return response.body.id as string;
+}
+
+export async function stockUp(
+  tenant: TestTenant,
+  user: TestUser,
+  { productId, warehouseId }: Catalog,
+  quantityChange: number,
+  unitCostMinor: number,
+): Promise<void> {
+  await tenant
+    .post(user, '/stock/adjustments', {
+      productId,
+      warehouseId,
+      quantityChange,
+      unitCostMinor,
+      reason: 'OPENING_BALANCE',
+    })
+    .expect(201);
+}
+
+export async function onHand(
+  tenant: TestTenant,
+  user: TestUser,
+  { productId, warehouseId }: Catalog,
+): Promise<{ quantity: number; valueMinor: number }> {
+  const { body } = await tenant
+    .get(user, `/stock?productId=${productId}&warehouseId=${warehouseId}`)
+    .expect(200);
+  const { quantity, valueMinor } = body.data[0] ?? { quantity: 0, valueMinor: 0 };
+  return { quantity, valueMinor };
+}
