@@ -3,6 +3,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
 import { DataSource } from 'typeorm';
+import { Public } from '../auth/access.js';
 import { REDIS } from '../redis/redis.module.js';
 
 @ApiExcludeController()
@@ -14,12 +15,14 @@ export class HealthController {
   ) {}
 
   /** The process is up. Restart the container when this fails. */
+  @Public()
   @Get('live')
   live() {
     return { status: 'ok' };
   }
 
   /** Dependencies answer. Take the instance out of the load balancer when this fails. */
+  @Public()
   @Get('ready')
   async ready(@Res({ passthrough: true }) response: Response) {
     const [database, redis] = await Promise.all([
