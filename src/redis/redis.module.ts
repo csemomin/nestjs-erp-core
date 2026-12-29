@@ -11,11 +11,19 @@ export const REDIS = Symbol('REDIS');
     {
       provide: REDIS,
       inject: [ENV],
-      useFactory: (env: Env) => {
-        // Fail commands quickly when Redis is down so callers can fall back or return 503.
-        const redis = new Redis(env.redisUrl, { maxRetriesPerRequest: 1, commandTimeout: 2_000 });
+      useFactory: async (env: Env) => {
+        // Without an offline queue a command fails at once while Redis is down, so callers can
+        // fall back or answer 503 instead of keeping the client waiting.
+        const redis = new Redis(env.redisUrl, {
+          lazyConnect: true,
+          enableOfflineQueue: false,
+          maxRetriesPerRequest: 1,
+          commandTimeout: 2_000,
+        });
         const logger = new Logger('Redis');
         redis.on('error', (error: Error) => logger.warn(error.message));
+        // The API starts without Redis too; the client keeps reconnecting in the background.
+        await redis.connect().catch(() => undefined);
         return redis;
       },
     },

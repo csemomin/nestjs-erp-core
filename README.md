@@ -102,6 +102,7 @@ This runs the unit tests and then the end-to-end tests against real PostgreSQL a
 | 5,000 random movements neither create nor lose a cent | [`valuation`](src/inventory/valuation.spec.ts) |
 | A tenant cannot see or change another tenant's data, even if the code forgets to filter | [`isolation`](test/isolation.e2e-spec.ts) |
 | History cannot be changed by the API's database role | [`isolation`](test/isolation.e2e-spec.ts) |
+| With Redis down, signed-in users keep working | [`redis-outage`](test/redis-outage.e2e-spec.ts) |
 | Every published endpoint except sign-in needs a token | [`contract`](test/contract.e2e-spec.ts) |
 
 To work on the code with Node 22 or later, start the databases with `docker compose up postgres redis`, then use `npm ci`, `npm test` and `npm run test:e2e`.
