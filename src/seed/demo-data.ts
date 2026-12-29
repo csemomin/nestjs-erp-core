@@ -23,8 +23,25 @@ export const ROLES: { name: string; isSystem?: boolean; permissions: readonly Pe
       'goods_receipt:create',
     ],
   },
+  {
+    name: 'Buyer',
+    permissions: [
+      ...readAll.filter((permission) => !['ledger:read', 'audit:read'].includes(permission)),
+      'supplier:write',
+      'requisition:create',
+      'purchase_order:create',
+    ],
+  },
+  {
+    name: 'Purchasing manager',
+    permissions: [...readAll, 'requisition:approve', 'purchase_order:approve'],
+  },
+  { name: 'Finance controller', permissions: [...readAll, 'purchase_order:approve'] },
   { name: 'Auditor', permissions: readAll },
 ];
+
+/** Orders from this amount on need finance as well. In minor units: 1,000.00. */
+export const FINANCE_LIMIT_MINOR = 100_000;
 
 export interface DemoCompany {
   slug: string;
@@ -32,6 +49,7 @@ export interface DemoCompany {
   currency: string;
   users: { email: string; name: string; role: string }[];
   warehouses: { code: string; name: string }[];
+  suppliers: { code: string; name: string; email: string }[];
   products: { sku: string; name: string; unit: string; reorderLevel: number; costMinor: number }[];
 }
 
@@ -43,11 +61,18 @@ export const COMPANIES: DemoCompany[] = [
     users: [
       { email: 'admin@larkfield.example', name: 'Ada Admin', role: 'Administrator' },
       { email: 'clerk@larkfield.example', name: 'Cleo Clerk', role: 'Warehouse clerk' },
+      { email: 'buyer@larkfield.example', name: 'Boris Buyer', role: 'Buyer' },
+      { email: 'manager@larkfield.example', name: 'Mara Manager', role: 'Purchasing manager' },
+      { email: 'finance@larkfield.example', name: 'Finn Finance', role: 'Finance controller' },
       { email: 'auditor@larkfield.example', name: 'Audrey Auditor', role: 'Auditor' },
     ],
     warehouses: [
       { code: 'DOCK', name: 'Dockside distribution centre' },
       { code: 'HILL', name: 'Hillcrest depot' },
+    ],
+    suppliers: [
+      { code: 'OAKHAM', name: 'Oakham Fasteners', email: 'orders@oakham.example' },
+      { code: 'GLOW', name: 'Glowmere Lighting', email: 'sales@glowmere.example' },
     ],
     products: [
       {
@@ -88,6 +113,7 @@ export const COMPANIES: DemoCompany[] = [
     currency: 'GBP',
     users: [{ email: 'admin@brassmoor.example', name: 'Bram Admin', role: 'Administrator' }],
     warehouses: [{ code: 'BARN', name: 'The old barn' }],
+    suppliers: [{ code: 'CLAY', name: 'Claymere Pottery', email: 'hello@claymere.example' }],
     products: [
       {
         sku: 'LMP-0420',
