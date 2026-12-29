@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdempotencyModule } from './idempotency/idempotency.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { LedgerModule } from './ledger/ledger.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -24,6 +25,7 @@ import { WarehousesModule } from './warehouses/warehouses.module.js';
     IdempotencyModule,
     ProductsModule,
     WarehousesModule,
+    LedgerModule,
     InventoryModule,
     HealthModule,
   ],

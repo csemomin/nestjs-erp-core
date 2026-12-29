@@ -75,6 +75,9 @@ export class StockBook {
 
   moveIn(key: StockKey, quantity: number, valueMinor: number): Promise<StockMovement> {
     const after = add(this.holding(key), quantity, valueMinor);
+    if (!Number.isSafeInteger(after.valueMinor)) {
+      throw Problem.unprocessable('AMOUNT_TOO_LARGE', 'The stock value is too large to record');
+    }
     return this.write(key, quantity, valueMinor, after);
   }
 

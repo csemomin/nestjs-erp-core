@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { shareLockReferences } from '../common/find-live.js';
 import { Problem } from '../common/problem.js';
+import { LedgerService } from '../ledger/ledger.service.js';
+import { postingsForStock } from '../ledger/posting-rules.js';
 import { Product } from '../products/product.entity.js';
 import type { RequestContext } from '../tenancy/request-context.js';
 import type { Tx } from '../tenancy/tenant-db.js';
@@ -20,7 +22,10 @@ import type { OperationType, StockMovement } from './stock-movement.entity.js';
 /** Stock operations. Each one is all or nothing: one short line rolls back the whole request. */
 @Injectable()
 export class InventoryService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
+  ) {}
 
   async issue(tx: Tx, ctx: RequestContext, dto: IssueStockDto): Promise<StockOperationResultDto> {
     const operation = newOperation('stock_issue', dto.reason, dto.note);
@@ -106,10 +111,17 @@ export class InventoryService {
     operation: Operation,
     movements: StockMovement[],
   ): Promise<StockOperationResultDto> {
-    const result = { operationId: operation.id, movements };
+    const { type, id, reason, note } = operation;
+    await this.ledger.post(
+      tx,
+      ctx,
+      { type, id, memo: note ?? reason },
+      postingsForStock(reason, movements),
+    );
+    const result = { operationId: id, movements };
     await this.audit.record(tx, ctx, {
-      action: `${operation.type}.create`,
-      entityId: operation.id,
+      action: `${type}.create`,
+      entityId: id,
       after: result,
     });
     return result;
