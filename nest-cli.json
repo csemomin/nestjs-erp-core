@@ -4,6 +4,9 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "tsConfigPath": "tsconfig.build.json",
-    "plugins": [{ "name": "@nestjs/swagger", "options": { "introspectComments": true } }]
+    "plugins": [{ "name": "@nestjs/swagger", "options": {
+          "introspectComments": true,
+          "dtoFileNameSuffix": [".dto.ts", ".entity.ts", "pagination.ts"]
+        } }]
   }
 }
