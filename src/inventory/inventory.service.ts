@@ -1,0 +1,121 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { shareLockReferences } from '../common/find-live.js';
+import { Problem } from '../common/problem.js';
+import { Product } from '../products/product.entity.js';
+import type { RequestContext } from '../tenancy/request-context.js';
+import type { Tx } from '../tenancy/tenant-db.js';
+import { Warehouse } from '../warehouses/warehouse.entity.js';
+import type {
+  AdjustStockDto,
+  IssueStockDto,
+  StockLineDto,
+  StockOperationResultDto,
+  TransferStockDto,
+} from './inventory.dto.js';
+import { type Operation, StockBook, type StockKey } from './stock-book.js';
+import type { OperationType, StockMovement } from './stock-movement.entity.js';
+
+/** Stock operations. Each one is all or nothing: one short line rolls back the whole request. */
+@Injectable()
+export class InventoryService {
+  constructor(private readonly audit: AuditService) {}
+
+  async issue(tx: Tx, ctx: RequestContext, dto: IssueStockDto): Promise<StockOperationResultDto> {
+    const operation = newOperation('stock_issue', dto.reason, dto.note);
+    const keys = dto.lines.map(({ productId }) => ({ productId, warehouseId: dto.warehouseId }));
+    const book = await this.openBook(tx, ctx, operation, keys);
+
+    const movements: StockMovement[] = [];
+    for (const [index, line] of dto.lines.entries()) {
+      movements.push(await book.moveOut(keys[index]!, line.quantity));
+    }
+    return this.finish(tx, ctx, operation, movements);
+  }
+
+  async transfer(
+    tx: Tx,
+    ctx: RequestContext,
+    dto: TransferStockDto,
+  ): Promise<StockOperationResultDto> {
+    if (dto.fromWarehouseId === dto.toWarehouseId) {
+      throw Problem.unprocessable('SAME_WAREHOUSE', 'Pick two different warehouses');
+    }
+    const from = ({ productId }: StockLineDto) => ({ productId, warehouseId: dto.fromWarehouseId });
+    const to = ({ productId }: StockLineDto) => ({ productId, warehouseId: dto.toWarehouseId });
+    const operation = newOperation('stock_transfer', 'TRANSFER', dto.note);
+    const book = await this.openBook(tx, ctx, operation, [
+      ...dto.lines.map(from),
+      ...dto.lines.map(to),
+    ]);
+
+    const movements: StockMovement[] = [];
+    for (const line of dto.lines) {
+      const out = await book.moveOut(from(line), line.quantity);
+      // The goods arrive at exactly the value they left with.
+      movements.push(out, await book.moveIn(to(line), line.quantity, -out.valueMinor));
+    }
+    return this.finish(tx, ctx, operation, movements);
+  }
+
+  async adjust(tx: Tx, ctx: RequestContext, dto: AdjustStockDto): Promise<StockOperationResultDto> {
+    const key = { productId: dto.productId, warehouseId: dto.warehouseId };
+    const operation = newOperation('stock_adjustment', dto.reason, dto.note);
+    const book = await this.openBook(tx, ctx, operation, [key]);
+    if (dto.quantityChange < 0) {
+      const movement = await book.moveOut(key, -dto.quantityChange);
+      return this.finish(tx, ctx, operation, [movement]);
+    }
+    const unitCost = dto.unitCostMinor ?? book.averageCost(key);
+    if (unitCost === null) {
+      throw Problem.unprocessable(
+        'UNIT_COST_REQUIRED',
+        'Send unitCostMinor: there is no stock to take an average cost from',
+      );
+    }
+    const movement = await book.moveIn(key, dto.quantityChange, dto.quantityChange * unitCost);
+    return this.finish(tx, ctx, operation, [movement]);
+  }
+
+  private async openBook(
+    tx: Tx,
+    ctx: RequestContext,
+    operation: Operation,
+    keys: StockKey[],
+  ): Promise<StockBook> {
+    // Share locks stop a product or warehouse from being deleted while stock moves on it.
+    await shareLockReferences(
+      tx,
+      Product,
+      'Product',
+      keys.map((key) => key.productId),
+    );
+    await shareLockReferences(
+      tx,
+      Warehouse,
+      'Warehouse',
+      keys.map((key) => key.warehouseId),
+    );
+    return StockBook.open(tx, ctx, operation, keys);
+  }
+
+  private async finish(
+    tx: Tx,
+    ctx: RequestContext,
+    operation: Operation,
+    movements: StockMovement[],
+  ): Promise<StockOperationResultDto> {
+    const result = { operationId: operation.id, movements };
+    await this.audit.record(tx, ctx, {
+      action: `${operation.type}.create`,
+      entityId: operation.id,
+      after: result,
+    });
+    return result;
+  }
+}
+
+function newOperation(type: OperationType, reason: Operation['reason'], note?: string): Operation {
+  return { type, id: randomUUID(), reason, note };
+}
