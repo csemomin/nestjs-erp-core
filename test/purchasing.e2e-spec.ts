@@ -218,6 +218,14 @@ describe('purchasing', () => {
       expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
     });
 
+    it('refuses to approve a requisition that is already ordered', async () => {
+      const { requisitionId } = await submittedOrder(1);
+      const response = await tenant
+        .post(manager, `/requisitions/${requisitionId}/approve`)
+        .expect(409);
+      expect(response.body.code).toBe('INVALID_STATUS');
+    });
+
     it('lists only what waits for the person asking', async () => {
       const order = await submittedOrder(1, FINANCE_LIMIT);
       const waiting = async (user: TestUser) => {

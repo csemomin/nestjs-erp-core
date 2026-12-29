@@ -17,7 +17,11 @@ import type {
   RequisitionQueryDto,
 } from './requisition.dto.js';
 import { Requisition, RequisitionLine } from './requisition.entity.js';
-import { assertRequisitionMove, type RequisitionStatus } from './status.js';
+import {
+  assertRequisitionDecision,
+  assertRequisitionMove,
+  type RequisitionStatus,
+} from './status.js';
 
 @Injectable()
 export class RequisitionsService {
@@ -112,7 +116,7 @@ export class RequisitionsService {
   ): Promise<RequisitionDetailDto> {
     return this.db.write(ctx, async (tx) => {
       const requisition = await lockDocument(tx, Requisition, 'Requisition', id);
-      assertRequisitionMove(requisition.status, decision);
+      assertRequisitionDecision(requisition.status, decision);
       const outcome = await this.approvals.decide(
         tx,
         ctx,

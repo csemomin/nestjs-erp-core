@@ -44,6 +44,17 @@ export function assertRequisitionMove(from: RequisitionStatus, to: RequisitionSt
   assertMove(REQUISITION_MOVES[from], from, to);
 }
 
+/**
+ * ORDERED to APPROVED is a legal move, but only for giving quantities back. A person who approves
+ * needs a requisition that waits for a decision.
+ */
+export function assertRequisitionDecision(
+  status: RequisitionStatus,
+  decision: 'APPROVED' | 'REJECTED',
+): void {
+  assertMove(status === 'PENDING_APPROVAL' ? [decision] : [], status, decision);
+}
+
 export function assertPurchaseOrderMove(from: PurchaseOrderStatus, to: PurchaseOrderStatus): void {
   assertMove(PURCHASE_ORDER_MOVES[from], from, to);
 }
