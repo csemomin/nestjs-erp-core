@@ -1,7 +1,7 @@
 {
   "name": "nestjs-erp-core",
-  "version": "0.1.0",
-  "description": "ERP backend: multi-warehouse inventory, purchasing with approvals, and a double-entry ledger. NestJS, PostgreSQL, Redis.",
+  "version": "0.2.0",
+  "description": "ERP backend: multi-warehouse inventory, purchasing with approvals, a double-entry ledger and signed webhooks. NestJS, PostgreSQL, Redis.",
   "author": "Momin Ali",
   "private": true,
   "license": "MIT",
