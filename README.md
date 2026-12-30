@@ -2,6 +2,12 @@
 
 An ERP backend for stock and purchasing, built with NestJS, PostgreSQL and Redis. It answers one question carefully: how do stock and books stay right when many people work at once and clients retry?
 
+[![CI](https://github.com/csemomin/nestjs-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/csemomin/nestjs-erp-core/actions/workflows/ci.yml)
+
+![Dashboard of the admin screens that use this API](https://raw.githubusercontent.com/csemomin/erp-web-nextjs/main/docs/screenshots/dashboard.png)
+
+The screens are in [erp-web-nextjs](https://github.com/csemomin/erp-web-nextjs).
+
 ## The problem
 
 Stock looks like simple CRUD until more than one person uses it.
