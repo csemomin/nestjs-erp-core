@@ -11,6 +11,8 @@ import type { RequestContext } from '../tenancy/request-context.js';
 import { provisionTenant } from '../tenancy/provision.js';
 import { TenantDb } from '../tenancy/tenant-db.js';
 import { WarehousesService } from '../warehouses/warehouses.service.js';
+import { EVENT_TYPES } from '../webhooks/webhook-endpoint.entity.js';
+import { WebhookEndpointsService } from '../webhooks/webhook-endpoints.service.js';
 import {
   COMPANIES,
   DEMO_PASSWORD,
@@ -30,6 +32,7 @@ export async function seed(app: INestApplicationContext, ownerUrl: string): Prom
     const people = await createCompany(company, ownerUrl);
     if (!people) continue;
     const catalog = await seedCatalogAndStock(app, people.admin, company);
+    if (created.length === 0) await seedWebhook(app, people.admin);
     await seedPurchasing(app, people, catalog, company);
     created.push(company.slug);
   }
@@ -135,6 +138,14 @@ async function seedCatalogAndStock(
     }
   }
   return { warehouseIds, productIds };
+}
+
+/** The first company tells the demo receiver from docker-compose.yml about its orders and stock. */
+async function seedWebhook(app: INestApplicationContext, admin: RequestContext): Promise<void> {
+  const { DEMO_WEBHOOK_URL: url, DEMO_WEBHOOK_SECRET: secret } = process.env;
+  if (!url || !secret) return;
+  const endpoints = app.get(WebhookEndpointsService, { strict: false });
+  await endpoints.create(admin, { url, events: [...EVENT_TYPES] }, secret);
 }
 
 /** One order in every state that a screen has to show, from an open approval to a part delivery. */
