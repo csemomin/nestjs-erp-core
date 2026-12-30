@@ -10,6 +10,7 @@ import { Product } from '../products/product.entity.js';
 import type { RequestContext } from '../tenancy/request-context.js';
 import { TenantDb, type Tx } from '../tenancy/tenant-db.js';
 import { Warehouse } from '../warehouses/warehouse.entity.js';
+import { Outbox } from '../webhooks/outbox.js';
 import { nextDocumentNumber } from './document-number.js';
 import { GoodsReceipt, GoodsReceiptLine } from './goods-receipt.entity.js';
 import { lockDocument } from './lock-document.js';
@@ -35,6 +36,7 @@ export class PurchaseOrdersService {
     private readonly approvals: ApprovalsService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly outbox: Outbox,
   ) {}
 
   list(ctx: RequestContext, query: PurchaseOrderQueryDto): Promise<Page<PurchaseOrderSummaryDto>> {
@@ -115,6 +117,16 @@ export class PurchaseOrdersService {
         comment,
       );
       if (outcome === 'REJECTED') await release(tx, order.requisitionId, id);
+      if (outcome === 'APPROVED') {
+        const { number, supplierId, warehouseId, totalMinor } = order;
+        await this.outbox.publish(tx, 'purchase_order.approved', {
+          purchaseOrderId: id,
+          number,
+          supplierId,
+          warehouseId,
+          totalMinor,
+        });
+      }
       const next = outcome === 'NEEDS_NEXT_STEP' ? order.status : outcome;
       return this.move(tx, ctx, order, next, decision === 'APPROVED' ? 'approve' : 'reject');
     });
@@ -129,7 +141,7 @@ export class PurchaseOrdersService {
     });
   }
 
-  /** Order, stock, ledger and audit log change together, or not at all. */
+  /** Order, stock, ledger, audit log and outbox change together, or not at all. */
   async receive(
     tx: Tx,
     ctx: RequestContext,
@@ -177,15 +189,24 @@ export class PurchaseOrdersService {
         valueMinor,
       })),
     );
+    const lines = accepted.map(({ line, quantity, valueMinor }) => ({
+      productId: line.productId,
+      quantity,
+      valueMinor,
+    }));
     await this.inventory.receive(tx, ctx, {
       receiptId: receipt.id,
       warehouseId: order.warehouseId,
       note: `${receipt.number} for ${order.number}`,
-      lines: accepted.map(({ line, quantity, valueMinor }) => ({
-        productId: line.productId,
-        quantity,
-        valueMinor,
-      })),
+      lines,
+    });
+    await this.outbox.publish(tx, 'goods_receipt.posted', {
+      goodsReceiptId: receipt.id,
+      number: receipt.number,
+      purchaseOrderId: id,
+      purchaseOrderNumber: order.number,
+      warehouseId: order.warehouseId,
+      lines,
     });
     const complete = orderLines.every((line) => line.receivedQuantity === line.quantity);
     const purchaseOrder = await this.move(

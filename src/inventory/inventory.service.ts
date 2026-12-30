@@ -9,6 +9,7 @@ import { Product } from '../products/product.entity.js';
 import type { RequestContext } from '../tenancy/request-context.js';
 import type { Tx } from '../tenancy/tenant-db.js';
 import { Warehouse } from '../warehouses/warehouse.entity.js';
+import { Outbox } from '../webhooks/outbox.js';
 import type {
   AdjustStockDto,
   IssueStockDto,
@@ -32,6 +33,7 @@ export class InventoryService {
   constructor(
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    private readonly outbox: Outbox,
   ) {}
 
   async issue(tx: Tx, ctx: RequestContext, dto: IssueStockDto): Promise<StockOperationResultDto> {
@@ -75,18 +77,14 @@ export class InventoryService {
     const key = { productId: dto.productId, warehouseId: dto.warehouseId };
     const operation = newOperation('stock_adjustment', dto.reason, dto.note);
     const book = await this.openBook(tx, ctx, operation, [key]);
-    if (dto.quantityChange < 0) {
-      const movement = await book.moveOut(key, -dto.quantityChange);
-      return this.finish(tx, ctx, operation, [movement]);
-    }
-    const unitCost = dto.unitCostMinor ?? book.averageCost(key);
-    if (unitCost === null) {
-      throw Problem.unprocessable(
-        'UNIT_COST_REQUIRED',
-        'Send unitCostMinor: there is no stock to take an average cost from',
-      );
-    }
-    const movement = await book.moveIn(key, dto.quantityChange, dto.quantityChange * unitCost);
+    const movement = await this.adjustBook(book, key, dto);
+    await this.outbox.publish(tx, 'stock.adjusted', {
+      operationId: operation.id,
+      ...key,
+      reason: dto.reason,
+      quantityChange: movement.quantity,
+      balanceQuantity: movement.balanceQuantity,
+    });
     return this.finish(tx, ctx, operation, [movement]);
   }
 
@@ -106,6 +104,22 @@ export class InventoryService {
       movements.push(await book.moveIn(keys[index]!, line.quantity, line.valueMinor));
     }
     await this.finish(tx, ctx, operation, movements);
+  }
+
+  private adjustBook(
+    book: StockBook,
+    key: StockKey,
+    { quantityChange, unitCostMinor }: AdjustStockDto,
+  ): Promise<StockMovement> {
+    if (quantityChange < 0) return book.moveOut(key, -quantityChange);
+    const unitCost = unitCostMinor ?? book.averageCost(key);
+    if (unitCost === null) {
+      throw Problem.unprocessable(
+        'UNIT_COST_REQUIRED',
+        'Send unitCostMinor: there is no stock to take an average cost from',
+      );
+    }
+    return book.moveIn(key, quantityChange, quantityChange * unitCost);
   }
 
   private async openBook(
