@@ -43,6 +43,7 @@ services:
     environment:
       DATABASE_OWNER_URL: postgres://erp_owner:${OWNER_DB_PASSWORD:-owner-dev}@postgres:5432/erp
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app-dev}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-worker-dev}
     depends_on:
       postgres: { condition: service_healthy }
 
