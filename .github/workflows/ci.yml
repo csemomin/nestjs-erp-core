@@ -59,5 +59,9 @@ jobs:
           curl --silent --show-error --fail http://localhost:3000/api/v1/auth/login \
             --json '{"tenant":"larkfield","email":"admin@larkfield.example","password":"demo-password"}' \
             > /dev/null
+      - name: The goods receipt in the demo data arrives as a signed webhook
+        run: |
+          timeout 30 sh -c \
+            'until docker compose logs receiver | grep "Signature ok: goods_receipt.posted"; do sleep 1; done'
       - if: failure()
         run: docker compose logs
