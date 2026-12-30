@@ -1,6 +1,6 @@
 # nestjs-erp-core
 
-An ERP backend for stock and purchasing, built with NestJS, PostgreSQL and Redis. It answers one question carefully: how do stock and books stay right when many people work at once and clients retry?
+An ERP backend for stock and purchasing, built with NestJS, PostgreSQL and Redis. It answers one question carefully: how do stock and books stay right when many people work at once, clients retry and other systems fail?
 
 [![CI](https://github.com/csemomin/nestjs-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/csemomin/nestjs-erp-core/actions/workflows/ci.yml)
 
@@ -16,6 +16,7 @@ Stock looks like simple CRUD until more than one person uses it.
 - A client times out and sends the goods receipt again, and the delivery is booked twice.
 - Average costs are rounded on every sale, and after a year the stock value no longer matches the books.
 - A buyer approves their own order.
+- Another system has to hear about each delivery. It is down when the goods arrive, and nobody tells it later.
 - One forgotten `WHERE tenant_id = ?` shows a customer someone else's data.
 
 This project handles each of these in the design and proves it with a test.
@@ -31,8 +32,8 @@ This project handles each of these in the design and proves it with a test.
 | Double-entry ledger, posted for every change in stock value | Built |
 | Users, roles and permissions | Built |
 | Audit log, idempotent requests, tenant isolation | Built |
-| Supplier invoices, reversals, closed periods | Not built |
-| Queue for emails and webhooks | Designed only, see [ADR 4](docs/adr/0004-sync-or-queue.md) |
+| Signed webhooks with an outbox, a queue, retries and a delivery log | Built |
+| Supplier invoices, reversals, closed periods, emails | Not built |
 
 ## Architecture
 
@@ -51,12 +52,18 @@ flowchart LR
     inventory --> ledger[Ledger posting]
     book --> tenant[Tenant transaction]
     ledger --> tenant
+    purchasing --> outbox["Outbox: events, in the same transaction"]
+    inventory --> outbox
+    outbox --> tenant
     purchasing --> tenant
     queries --> tenant
   end
 
   guard <-->|"permission cache, refresh tokens, sign-in limits"| redis[(Redis)]
   tenant -->|"role erp_app, row level security"| postgres[(PostgreSQL)]
+  postgres -->|"waiting deliveries, role erp_worker"| worker[Webhook worker]
+  worker <-->|"BullMQ: retries and delays"| redis
+  worker -->|"signed HTTP POST"| receiver["Another company's system"]
 ```
 
 From request to books:
@@ -68,14 +75,18 @@ sequenceDiagram
   actor Finance
   actor Clerk
   participant API
+  participant Worker
+  participant Receiver
   Buyer->>API: Requisition, then submit
   Manager->>API: Approve
   Buyer->>API: Purchase order, then submit
   Manager->>API: Approve step 1
   Finance->>API: Approve step 2, from 1,000.00 on
   Clerk->>API: Goods receipt with an Idempotency-Key
-  Note over API: One transaction: receipt, stock, journal entry, audit record, key
+  Note over API: One transaction: receipt, stock, journal entry, audit record, outbox event, key
   API-->>Clerk: Received, stock and ledger updated
+  Note over Worker: Finds the event and tries until the receiver accepts it
+  Worker->>Receiver: goods_receipt.posted, signed
 ```
 
 ## Key design decisions
@@ -87,6 +98,7 @@ The [architecture notes](docs/adr/README.md) have the reasons, the alternatives 
 - **No cent is lost to rounding.** Stock keeps its total value in whole minor units, and the last unit takes the remainder. [`valuation.ts`](src/inventory/valuation.ts)
 - **Tenants are separated by the database.** Row level security filters every tenant table, also when the code forgets to. [ADR 3](docs/adr/0003-multi-tenancy.md)
 - **The idempotency key is committed with the work.** A crash cannot leave one without the other. [ADR 5](docs/adr/0005-idempotency-in-postgres.md)
+- **An event is stored with the change and delivered at least once.** A worker sends it later, so a slow receiver or a Redis outage never holds up a goods receipt. [ADR 6](docs/adr/0006-webhook-delivery.md)
 - **Approvals need different people.** Nobody decides on their own document or takes two steps of the same one. [`approvals.service.ts`](src/approvals/approvals.service.ts)
 - **Permissions are checked on every request, not stored in the token.** A change of role applies from the next request on. An endpoint without an access rule is refused.
 - **History cannot be edited.** The API's database role has no right to update or delete movements, journal entries or audit records.
@@ -99,7 +111,7 @@ You need Docker.
 docker compose up
 ```
 
-This builds the image, applies the migrations, loads two invented companies and starts the API on port 3000. If a port is taken, set `API_PORT`, `POSTGRES_PORT` or `REDIS_PORT`.
+This builds the image, applies the migrations, loads two invented companies and starts the API on port 3000, a webhook worker and a small webhook receiver. If a port is taken, set `API_PORT`, `POSTGRES_PORT` or `REDIS_PORT`.
 
 | Company | Email | Password | Can |
 | --- | --- | --- | --- |
@@ -111,11 +123,36 @@ This builds the image, applies the migrations, loads two invented companies and 
 | `larkfield` | `auditor@larkfield.example` | `demo-password` | Read only |
 | `brassmoor` | `admin@brassmoor.example` | `demo-password` | Work in another company |
 
-The demo data has an order waiting for each approver and one that is partly delivered. To start over, run `docker compose down --volumes`.
+The demo data has an order waiting for each approver and one that is partly delivered. To start over, run `docker compose down --volumes`. Do that too when your demo data is from version 0.1.0, because the demo receiver is registered together with the demo data.
 
 For a public demo, start it with `READ_ONLY=true`. Everyone can still sign in and look around, but the API answers every change with 403 and the code `READ_ONLY`, and its database transactions are read only as well.
 
 The passwords and secrets in `docker-compose.yml` are for local use only. The API refuses to start in production with the default token secret.
+
+## Webhooks
+
+The demo data contains a goods receipt, so a webhook has already arrived when the stack is up:
+
+```sh
+docker compose logs receiver
+```
+
+The administrator can register more endpoints with `POST /api/v1/webhook-endpoints`, for `goods_receipt.posted`, `purchase_order.approved` and `stock.adjusted`. The answer shows the signing secret once. The format follows [Standard Webhooks](https://www.standardwebhooks.com), and [`receiver.ts`](src/receiver/receiver.ts) is a complete example of the other side.
+
+What happens when it fails, each with a test in [`webhooks`](test/webhooks.e2e-spec.ts):
+
+| Failure | What happens |
+| --- | --- |
+| The transaction rolls back | Nothing is sent |
+| The worker is down when the goods arrive | The event waits in PostgreSQL and is sent after the restart |
+| Redis is down | The goods receipt still succeeds, and the event is sent when Redis is back |
+| Redis loses its data | Waiting deliveries are queued again after ten minutes |
+| The worker stops before it can note a success | The event is sent again with the same id, and the receiver ignores the repeat |
+| Two workers run at once | Every event is still handled once |
+| The receiver answers 500 or does not answer | Ten attempts over 40 to 90 minutes, with growing and partly random waits |
+| All attempts fail | The delivery is `DEAD`, stays in the log and can be sent again |
+| Somebody changes a message or replays an old one | The receiver refuses it |
+| An endpoint points into our own network | Refused when it is saved, and again before each attempt |
 
 ## API docs
 
@@ -146,9 +183,11 @@ This runs the unit tests and then the end-to-end tests against real PostgreSQL a
 | 5,000 random movements neither create nor lose a cent | [`valuation`](src/inventory/valuation.spec.ts) |
 | With Redis down, signed-in users keep working | [`redis-outage`](test/redis-outage.e2e-spec.ts) |
 | In read-only mode every endpoint that changes something is refused, and so is the database behind it | [`read-only`](test/read-only.e2e-spec.ts) |
+| Webhooks survive a stopped worker, a Redis outage and a failing receiver | [`webhooks`](test/webhooks.e2e-spec.ts) |
+| The webhook signature equals the one of the Standard Webhooks library | [`signature`](src/webhooks/signature.spec.ts) |
 | Every published endpoint except sign-in needs a token | [`contract`](test/contract.e2e-spec.ts) |
 
-[GitHub Actions](.github/workflows/ci.yml) runs all of them, checks that `openapi.json` matches the code, and starts the stack with `docker compose up`.
+[GitHub Actions](.github/workflows/ci.yml) runs all of them, checks that `openapi.json` matches the code, starts the stack with `docker compose up` and waits for the first webhook.
 
 To work on the code with Node 22 or later, start the databases with `docker compose up postgres redis`, then use `npm ci`, `npm test` and `npm run test:e2e`.
 
@@ -159,7 +198,8 @@ To work on the code with Node 22 or later, start the databases with `docker comp
 - **Partition the history.** Movements, journal lines and audit records only grow. Monthly partitions keep the indexes small and make archiving cheap.
 - **Close periods.** The trial balance adds up every line. A stored closing balance per month would keep it fast and stop postings into a closed month.
 - **Send reads to a replica.** Lists and reports can live with a short delay. Stock changes cannot.
-- **Clean up idempotency keys.** They are kept forever today. A daily job should drop those older than the longest client retry window.
+- **Clean up.** Idempotency keys, events and delivered webhooks are kept forever today. A daily job should drop the old ones.
+- **Encrypt webhook secrets** with a key from a key management service, and accept the old secret for a day after a rotation.
 
 ## License
 
