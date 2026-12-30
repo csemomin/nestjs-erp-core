@@ -10,10 +10,19 @@ export interface Env {
   refreshTokenTtlSeconds: number;
   /** Refuses every change except signing in and out. Meant for a public demo. */
   readOnly: boolean;
+  /** Webhook receivers on our own network. They may be internal and use plain HTTP. */
+  webhookTrustedHosts: string[];
 }
 
 /** Shipped in docker-compose.yml so the demo starts with no setup. Refused in production. */
 export const DEV_JWT_SECRET = 'dev-only-secret-change-me-dev-only-secret';
+
+/** "a, b" becomes ['a', 'b']. */
+export const hostList = (value = '') =>
+  value
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean);
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const problems: string[] = [];
@@ -48,6 +57,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     accessTokenTtlSeconds: integer('ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
     refreshTokenTtlSeconds: integer('REFRESH_TOKEN_TTL_SECONDS', 7 * 24 * 60 * 60),
     readOnly: flag('READ_ONLY'),
+    webhookTrustedHosts: hostList(source.WEBHOOK_TRUSTED_HOSTS),
   };
 
   if (env.jwtSecret && env.jwtSecret.length < 32) {

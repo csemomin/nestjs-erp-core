@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   'ledger:read',
   'audit:read',
   'user:manage',
+  'webhook:read',
+  'webhook:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

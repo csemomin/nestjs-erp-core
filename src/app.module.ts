@@ -14,6 +14,7 @@ import { RbacModule } from './rbac/rbac.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 import { WarehousesModule } from './warehouses/warehouses.module.js';
+import { WebhooksModule } from './webhooks/webhooks.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { WarehousesModule } from './warehouses/warehouses.module.js';
     IdempotencyModule,
     ProductsModule,
     WarehousesModule,
+    WebhooksModule,
     LedgerModule,
     InventoryModule,
     ApprovalsModule,

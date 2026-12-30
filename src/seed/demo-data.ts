@@ -26,7 +26,9 @@ export const ROLES: { name: string; isSystem?: boolean; permissions: readonly Pe
   {
     name: 'Buyer',
     permissions: [
-      ...readAll.filter((permission) => !['ledger:read', 'audit:read'].includes(permission)),
+      ...readAll.filter(
+        (permission) => !['ledger:read', 'audit:read', 'webhook:read'].includes(permission),
+      ),
       'supplier:write',
       'requisition:create',
       'purchase_order:create',
