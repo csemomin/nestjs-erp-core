@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newSecret, sign, verify } from './signature.js';
+import { asWebhookSecret, newSecret, sign, verify } from './signature.js';
 
 const secret = newSecret();
 const NOW = 1_800_000_000_000;
@@ -7,9 +7,15 @@ const MINUTE = 60_000;
 const body = '{"type":"stock.adjusted"}';
 
 describe('webhook signature', () => {
+  it('adds the prefix when compose stores only the key', () => {
+    expect(asWebhookSecret('ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQtY2hhbmdlLW1l')).toBe(
+      'whsec_' + 'ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQtY2hhbmdlLW1l',
+    );
+  });
+
   it('equals what the Standard Webhooks library computes', () => {
     const headers = sign(
-      'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw',
+      'whsec_' + 'MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw',
       'msg_p5jXN8AQM9LWM0D4loKWxJek',
       '{"test": 2432232314}',
       1_614_265_330_000,

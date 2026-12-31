@@ -3966,8 +3966,7 @@
           },
           "secret": {
             "type": "string",
-            "description": "The receiver checks signatures with this. It is shown only now and cannot be read again.",
-            "example": "whsec_c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw=="
+            "description": "The receiver checks signatures with this. It is shown only now and cannot be read again."
           }
         },
         "required": [

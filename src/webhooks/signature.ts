@@ -7,6 +7,11 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 const PREFIX = 'whsec_';
 export const TOLERANCE_SECONDS = 5 * 60;
 
+/** Accepts a full Standard Webhooks secret, or only its base64 key. */
+export function asWebhookSecret(value: string): string {
+  return value.startsWith(PREFIX) ? value : PREFIX + value;
+}
+
 export interface WebhookHeaders {
   'webhook-id': string;
   /** Seconds since 1970, set again for every attempt. */

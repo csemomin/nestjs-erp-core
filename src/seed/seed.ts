@@ -11,6 +11,7 @@ import type { RequestContext } from '../tenancy/request-context.js';
 import { provisionTenant } from '../tenancy/provision.js';
 import { TenantDb } from '../tenancy/tenant-db.js';
 import { WarehousesService } from '../warehouses/warehouses.service.js';
+import { asWebhookSecret } from '../webhooks/signature.js';
 import { EVENT_TYPES } from '../webhooks/webhook-endpoint.entity.js';
 import { WebhookEndpointsService } from '../webhooks/webhook-endpoints.service.js';
 import {
@@ -144,8 +145,9 @@ async function seedCatalogAndStock(
 async function seedWebhook(app: INestApplicationContext, admin: RequestContext): Promise<void> {
   const { DEMO_WEBHOOK_URL: url, DEMO_WEBHOOK_SECRET: secret } = process.env;
   if (!url || !secret) return;
+  const signingSecret = asWebhookSecret(secret);
   const endpoints = app.get(WebhookEndpointsService, { strict: false });
-  await endpoints.create(admin, { url, events: [...EVENT_TYPES] }, secret);
+  await endpoints.create(admin, { url, events: [...EVENT_TYPES] }, signingSecret);
 }
 
 /** One order in every state that a screen has to show, from an open approval to a part delivery. */

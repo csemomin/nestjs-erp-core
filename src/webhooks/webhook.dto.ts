@@ -39,10 +39,7 @@ export class UpdateWebhookEndpointDto {
 }
 
 export class WebhookEndpointWithSecretDto extends WebhookEndpoint {
-  /**
-   * The receiver checks signatures with this. It is shown only now and cannot be read again.
-   * @example whsec_c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==
-   */
+  /** The receiver checks signatures with this. It is shown only now and cannot be read again. */
   secret: string;
 }
 

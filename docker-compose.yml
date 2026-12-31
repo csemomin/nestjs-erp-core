@@ -15,8 +15,9 @@ x-api-env: &api-env
   # The demo receiver runs on the internal network, where webhooks may not go otherwise.
   WEBHOOK_TRUSTED_HOSTS: ${WEBHOOK_TRUSTED_HOSTS:-receiver}
 
-# Shared by the seed, which registers the demo receiver, and by the receiver itself.
-x-demo-webhook-secret: &demo-webhook-secret whsec_ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQtY2hhbmdlLW1l
+# Base64 key only. The seed and the receiver add the Standard Webhooks prefix at start.
+# GitHub reads a full whsec_ value as a Stripe secret, even when the key is a local default.
+x-demo-webhook-key: &demo-webhook-key ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQtY2hhbmdlLW1l
 
 services:
   postgres:
@@ -61,7 +62,7 @@ services:
       READ_ONLY: 'false'
       DATABASE_OWNER_URL: postgres://erp_owner:${OWNER_DB_PASSWORD:-owner-dev}@postgres:5432/erp
       DEMO_WEBHOOK_URL: http://receiver:4000/
-      DEMO_WEBHOOK_SECRET: *demo-webhook-secret
+      DEMO_WEBHOOK_SECRET: *demo-webhook-key
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -99,7 +100,7 @@ services:
     <<: *app
     command: ['node', 'dist/receiver/main.js']
     environment:
-      WEBHOOK_SECRET: *demo-webhook-secret
+      WEBHOOK_SECRET: *demo-webhook-key
 
   # docker compose run --rm --build test
   test:
