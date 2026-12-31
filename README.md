@@ -8,6 +8,16 @@ An ERP backend for stock and purchasing, built with NestJS, PostgreSQL and Redis
 
 The screens are in [erp-web-nextjs](https://github.com/csemomin/erp-web-nextjs).
 
+## Review guide
+
+If you have about ten minutes, read these first:
+
+1. Stock locking: [`src/inventory/stock-book.ts`](src/inventory/stock-book.ts), [ADR 1](docs/adr/0001-stock-locking.md), [`test/stock-concurrency.e2e-spec.ts`](test/stock-concurrency.e2e-spec.ts)
+2. Ledger posting: [`src/ledger/posting-rules.ts`](src/ledger/posting-rules.ts), [ADR 2](docs/adr/0002-double-entry-ledger.md), [`test/ledger.e2e-spec.ts`](test/ledger.e2e-spec.ts)
+3. Signed webhooks: [`src/webhooks/outbox.ts`](src/webhooks/outbox.ts), [ADR 6](docs/adr/0006-webhook-delivery.md), [`test/webhooks.e2e-spec.ts`](test/webhooks.e2e-spec.ts)
+
+This is a public personal project. The companies, people and goods are invented. It is not work delivered for an employer or a client.
+
 ## The problem
 
 Stock looks like simple CRUD until more than one person uses it.
@@ -200,6 +210,10 @@ To work on the code with Node 22 or later, start the databases with `docker comp
 - **Send reads to a replica.** Lists and reports can live with a short delay. Stock changes cannot.
 - **Clean up.** Idempotency keys, events and delivered webhooks are kept forever today. A daily job should drop the old ones.
 - **Encrypt webhook secrets** with a key from a key management service, and accept the old secret for a day after a rotation.
+
+## Limitations
+
+Supplier invoices, reversals, closed accounting periods and emails are not built. Idempotency keys, events and delivered webhooks are kept forever. A reader can run the stack with `docker compose up` and the tests with `docker compose run --rm --build test`. There is no hosted demo.
 
 ## License
 
