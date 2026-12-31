@@ -6,7 +6,7 @@ An ERP backend for stock and purchasing, built with NestJS, PostgreSQL and Redis
 
 ![Dashboard of the admin screens that use this API](https://raw.githubusercontent.com/csemomin/erp-web-nextjs/main/docs/screenshots/dashboard.png)
 
-The screens are in [erp-web-nextjs](https://github.com/csemomin/erp-web-nextjs).
+The screens are in [erp-web-nextjs](https://github.com/csemomin/erp-web-nextjs). A recorded walkthrough of approval and goods receiving is in that repository.
 
 ## Review guide
 
